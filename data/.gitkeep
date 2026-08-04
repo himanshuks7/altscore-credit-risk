@@ -1,0 +1,3 @@
+# Data directory — subdirectories (raw/, processed/, external/) are 
+# created automatically by config/settings.py when the pipeline runs.
+# Actual data files are gitignored due to size.

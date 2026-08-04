@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "altscore-credit-risk"
+version = "0.1.0"
+description = "Alternative Data Credit Scoring Engine for Thin-File Borrowers"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Himanshu Kumar Sinha", email = "himanshukumarsinha2003@gmail.com"},
+]
+keywords = ["credit-scoring", "fintech", "machine-learning", "alternative-data", "dbt"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/himanshukumarsinha/altscore-credit-risk"
+Repository = "https://github.com/himanshukumarsinha/altscore-credit-risk"
