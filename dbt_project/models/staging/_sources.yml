@@ -1,0 +1,81 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Raw data loaded from Kaggle datasets (no transformations)"
+    tables:
+      - name: application_train
+        description: "Main loan application data with TARGET variable (default indicator)"
+        columns:
+          - name: sk_id_curr
+            description: "Unique applicant ID"
+            tests:
+              - unique
+              - not_null
+          - name: target
+            description: "1 = defaulted, 0 = repaid"
+            tests:
+              - accepted_values:
+                  values: [0, 1]
+
+      - name: bureau
+        description: "Credit history from other financial institutions"
+        columns:
+          - name: sk_id_bureau
+            description: "Unique bureau record ID"
+            tests:
+              - unique
+              - not_null
+          - name: sk_id_curr
+            description: "FK to application_train"
+            tests:
+              - not_null
+
+      - name: bureau_balance
+        description: "Monthly balance snapshots for bureau credits"
+        columns:
+          - name: sk_id_bureau
+            description: "FK to bureau table"
+            tests:
+              - not_null
+
+      - name: previous_application
+        description: "Previous loan applications at Home Credit"
+        columns:
+          - name: sk_id_prev
+            description: "Unique previous application ID"
+            tests:
+              - not_null
+          - name: sk_id_curr
+            description: "FK to application_train"
+            tests:
+              - not_null
+
+      - name: pos_cash_balance
+        description: "Monthly POS and cash loan balance snapshots"
+        columns:
+          - name: sk_id_curr
+            tests:
+              - not_null
+
+      - name: installments_payments
+        description: "Repayment history for previous Home Credit loans"
+        columns:
+          - name: sk_id_curr
+            tests:
+              - not_null
+
+      - name: credit_card_balance
+        description: "Monthly credit card balance snapshots"
+        columns:
+          - name: sk_id_curr
+            tests:
+              - not_null
+
+  - name: benchmark
+    schema: benchmark
+    description: "Give Me Some Credit benchmark dataset"
+    tables:
+      - name: give_me_credit
+        description: "Traditional credit scoring features for 250K borrowers"
