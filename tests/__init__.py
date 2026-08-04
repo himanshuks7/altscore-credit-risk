@@ -1,0 +1,1 @@
+"""AltScore test suite."""
