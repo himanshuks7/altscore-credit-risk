@@ -46,7 +46,7 @@ World Bank      ──► │  XGBoost + SHAP + Fairlearn     │     │
                     │                                 │
                     │  Orchestrated by Apache Airflow │
                     └─────────────────────────────────┘
-                           All containerized with Docker
+                       All containerized with Docker
 ```
 
 ---
