@@ -10,7 +10,7 @@
 
 ---
 
-##  Business Problem
+## Business Problem
 
 **1.4 billion adults globally are "credit invisible"** — they have no traditional credit score (CIBIL, FICO, etc.) because they've never had a loan or credit card. Traditional banks auto-reject these borrowers, losing a **$380 billion lending opportunity** in emerging markets alone.
 
@@ -42,9 +42,9 @@ Credit          ──► │       ↓                         │ ──► �
                     │       ↓                         │     │   (Risk Dashboards)
 World Bank      ──► │  XGBoost + SHAP + Fairlearn     │     │
 (Macro Data)        │       ↓                         │     └─► Streamlit
-                    │  MLflow (Experiment Tracking)    │         (Explainability UI)
+                    │  MLflow (Experiment Tracking)   │         (Explainability UI)
                     │                                 │
-                    │  Orchestrated by Apache Airflow  │
+                    │  Orchestrated by Apache Airflow │
                     └─────────────────────────────────┘
                            All containerized with Docker
 ```
