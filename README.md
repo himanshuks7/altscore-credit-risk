@@ -10,7 +10,7 @@
 
 ---
 
-## 🎯 Business Problem
+##  Business Problem
 
 **1.4 billion adults globally are "credit invisible"** — they have no traditional credit score (CIBIL, FICO, etc.) because they've never had a loan or credit card. Traditional banks auto-reject these borrowers, losing a **$380 billion lending opportunity** in emerging markets alone.
 
@@ -26,7 +26,7 @@
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 DATA SOURCES                    PIPELINE                           OUTPUTS
@@ -51,7 +51,7 @@ World Bank      ──► │  XGBoost + SHAP + Fairlearn     │     │
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 altscore-credit-risk/
@@ -135,7 +135,7 @@ altscore-credit-risk/
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Layer | Tool | Purpose |
 |---|---|---|
@@ -158,7 +158,7 @@ altscore-credit-risk/
 
 ---
 
-## 📊 Datasets Used
+## Datasets Used
 
 All datasets are **real** (no synthetic data):
 
@@ -170,7 +170,7 @@ All datasets are **real** (no synthetic data):
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 - Python 3.10+
@@ -213,7 +213,7 @@ streamlit run dashboards/streamlit_app.py
 
 ---
 
-## 📈 Key Analysis
+##  Key Analysis
 
 ### 1. Alternative Data vs. Traditional Scoring
 Compared model performance when using:
@@ -227,10 +227,3 @@ Demonstrated that 55% of applicants in Home Credit data have no/limited bureau h
 ### 3. Fairness Audit
 Used Fairlearn to verify the model does not discriminate across demographic groups, passing demographic parity and equalized odds thresholds.
 
----
-
-## 👤 Author
-
-**Himanshu Kumar Sinha**  
-B.Tech Information Technology | VIT Vellore  
-[LinkedIn](https://linkedin.com) | [GitHub](https://github.com/himanshukumarsinha)
