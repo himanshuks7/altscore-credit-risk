@@ -28,25 +28,42 @@
 
 ## Architecture
 
-```
-DATA SOURCES                    PIPELINE                           OUTPUTS
-────────────                    ────────                           ───────
+```mermaid
+flowchart LR
+    subgraph Sources [Data Sources]
+        HC[Home Credit<br/>56M rows]
+        GMSC[Give Me Some Credit<br/>250K rows]
+        WB[World Bank<br/>Macro Data]
+    end
 
-Home Credit         ┌─────────────────────────────────┐
-(7 tables, 56M      │                                 │
- rows)          ──► │  AWS S3 → Great Expectations    │
-                    │       ↓                         │
-Give Me Some        │  PostgreSQL (Data Warehouse)    │     ┌─► FastAPI (Scoring API)
-Credit          ──► │       ↓                         │ ──► │
-(250K rows)         │  dbt (Transform + Test)         │     ├─► Apache Superset
-                    │       ↓                         │     │   (Risk Dashboards)
-World Bank      ──► │  XGBoost + SHAP + Fairlearn     │     │
-(Macro Data)        │       ↓                         │     └─► Streamlit
-                    │  MLflow (Experiment Tracking)   │         (Explainability UI)
-                    │                                 │
-                    │  Orchestrated by Apache Airflow │
-                    └─────────────────────────────────┘
-                       All containerized with Docker
+    subgraph Pipeline [Data & ML Pipeline - Airflow Orchestrated]
+        S3[(AWS S3)]
+        GE{Great Expectations}
+        PG[(PostgreSQL DW)]
+        DBT[dbt Transformations]
+        XGB[XGBoost + SHAP]
+        MLF[MLflow Tracking]
+        
+        S3 --> GE --> PG --> DBT --> XGB --> MLF
+    end
+
+    subgraph Outputs [Applications]
+        API(FastAPI Scoring)
+        BI(Superset Dashboards)
+        UI(Streamlit UI)
+    end
+
+    HC --> S3
+    GMSC --> S3
+    WB --> S3
+
+    MLF --> API
+    MLF --> UI
+    DBT --> BI
+    
+    style Sources fill:#f9f2f4,stroke:#333,stroke-width:2px
+    style Pipeline fill:#e1f5fe,stroke:#333,stroke-width:2px
+    style Outputs fill:#e8f5e9,stroke:#333,stroke-width:2px
 ```
 
 ---
@@ -182,7 +199,7 @@ All datasets are **real** (no synthetic data):
 
 ```bash
 # Clone the repository
-git clone https://github.com/himanshukumarsinha/altscore-credit-risk.git
+git clone https://github.com/himanshuks7/altscore-credit-risk.git
 cd altscore-credit-risk
 
 # Create virtual environment
