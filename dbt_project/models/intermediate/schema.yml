@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: int_borrower_bureau_features
+    description: "Per-borrower aggregated credit bureau features"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - unique
+          - not_null
+      - name: overdue_rate
+        description: "Fraction of bureau credits with overdue payments"
+      - name: overall_debt_ratio
+        description: "Total outstanding debt / total credit amount"
+
+  - name: int_borrower_payment_features
+    description: "Per-borrower aggregated installment payment behavior features"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - unique
+          - not_null
+      - name: on_time_payment_rate
+        description: "Fraction of payments made early or on time"
+      - name: paid_in_full_rate
+        description: "Fraction of installments paid in full"
+
+  - name: int_borrower_credit_card_features
+    description: "Per-borrower aggregated credit card usage features"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - unique
+          - not_null
+      - name: avg_cc_utilization
+        description: "Average credit card utilization ratio"
+      - name: min_payment_met_rate
+        description: "Fraction of months where minimum payment was met"

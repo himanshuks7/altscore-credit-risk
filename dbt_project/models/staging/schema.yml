@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: stg_application
+    description: "Cleaned and standardized loan application data"
+    columns:
+      - name: sk_id_curr
+        description: "Unique applicant identifier"
+        tests:
+          - unique
+          - not_null
+      - name: target
+        description: "Default indicator: 1 = defaulted, 0 = repaid"
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: age_years
+        description: "Borrower age in years (derived from days_birth)"
+        tests:
+          - not_null
+      - name: credit_to_income_ratio
+        description: "Loan amount divided by annual income"
+      - name: annuity_to_income_ratio
+        description: "Monthly annuity divided by annual income"
+      - name: ext_source_sum
+        description: "Sum of three external data source scores"
+
+  - name: stg_bureau
+    description: "Cleaned external credit bureau history"
+    columns:
+      - name: sk_id_bureau
+        description: "Unique bureau record identifier"
+        tests:
+          - unique
+          - not_null
+      - name: sk_id_curr
+        description: "FK to application_train"
+        tests:
+          - not_null
+      - name: credit_utilization_ratio
+        description: "Outstanding debt / credit limit for active credits"
+
+  - name: stg_previous_application
+    description: "Previous loan applications at Home Credit"
+    columns:
+      - name: sk_id_prev
+        tests:
+          - not_null
+      - name: sk_id_curr
+        tests:
+          - not_null
+
+  - name: stg_installments
+    description: "Installment payment history with timeliness classification"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - not_null
+      - name: payment_timeliness
+        description: "Payment classification: early, on_time, slightly_late, severely_late"
+        tests:
+          - accepted_values:
+              values: ['early', 'on_time', 'slightly_late', 'severely_late', 'unknown']
+
+  - name: stg_credit_card
+    description: "Monthly credit card balance snapshots"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - not_null
+      - name: utilization_ratio
+        description: "Balance / credit limit ratio"
+
+  - name: stg_pos_cash
+    description: "POS and cash loan balance snapshots"
+    columns:
+      - name: sk_id_curr
+        tests:
+          - not_null

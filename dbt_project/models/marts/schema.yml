@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: mart_credit_scorecard
+    description: >
+      Final analytics table for ML training and inference.
+      Joins application data with all derived alternative data features
+      from bureau history, installment payments, and credit card usage.
+      Includes the is_thin_file flag identifying credit-invisible borrowers.
+    columns:
+      - name: sk_id_curr
+        description: "Unique applicant identifier"
+        tests:
+          - unique
+          - not_null
+      - name: target
+        description: "Default indicator (1 = default, 0 = repaid)"
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: is_thin_file
+        description: "True if borrower has no external bureau credit history"
+        tests:
+          - not_null
+      - name: credit_to_income_ratio
+        description: "Loan amount / annual income — key affordability metric"
+      - name: on_time_payment_rate
+        description: "Alternative data: fraction of past payments made on time"
+      - name: bureau_overdue_rate
+        description: "Traditional data: fraction of bureau credits with overdue"
