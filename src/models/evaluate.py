@@ -172,7 +172,13 @@ def evaluate_model():
     ks_stat = calculate_ks_statistic(y_test, y_prob)
     brier = brier_score_loss(y_test, y_prob)
     
+    # Match the API's illustrative decline threshold.
+    predicted_default = y_prob >= 0.50
     metrics = {
+        "test_count": len(y_test),
+        "accuracy_at_0_50": float(np.mean(predicted_default == y_test)),
+        "always_repay_accuracy": float(np.mean(y_test == 0)),
+        "default_recall_at_0_50": float(predicted_default[y_test == 1].mean()),
         "roc_auc": float(auc),
         "gini_coefficient": float(gini),
         "pr_auc": float(pr_auc),

@@ -17,7 +17,6 @@ COPY config/ config/
 COPY src/ src/
 COPY api/ api/
 COPY models/ models/
-COPY data/processed/model_columns.pkl data/processed/model_columns.pkl
 
 EXPOSE 8000
 

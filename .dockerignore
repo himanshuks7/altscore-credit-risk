@@ -1,0 +1,12 @@
+.git
+**/.env*
+**/*.pem
+**/*.key
+**/secrets.*
+**/kaggle.json
+**/credentials.json
+**/*service-account*.json
+data
+logs
+models/*
+!models/xgboost_altscore.json

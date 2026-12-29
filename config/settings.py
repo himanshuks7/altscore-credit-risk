@@ -6,6 +6,7 @@ file paths, model parameters, and API settings.
 """
 
 import os
+from urllib.parse import quote
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -34,11 +35,11 @@ DB_CONFIG = {
     "port": int(os.getenv("DB_PORT", "5432")),
     "database": os.getenv("DB_NAME", "altscore"),
     "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("DB_PASSWORD", "postgres"),
+    "password": os.getenv("DB_PASSWORD", ""),
 }
 
 DATABASE_URL = (
-    f"postgresql://{DB_CONFIG['user']}:{DB_CONFIG['password']}"
+    f"postgresql://{DB_CONFIG['user']}:{quote(DB_CONFIG['password'], safe='')}"
     f"@{DB_CONFIG['host']}:{DB_CONFIG['port']}/{DB_CONFIG['database']}"
 )
 

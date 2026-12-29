@@ -12,7 +12,7 @@ import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split
 from pathlib import Path
-import pickle
+import json
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -26,7 +26,7 @@ log = get_logger(__name__)
 def load_scorecard_data() -> pd.DataFrame:
     """Load the final scorecard mart from PostgreSQL."""
     engine = get_engine()
-    query = "SELECT * FROM marts.mart_credit_scorecard"
+    query = "SELECT * FROM staging_marts.mart_credit_scorecard"
     
     log.info("Loading mart_credit_scorecard from PostgreSQL...")
     df = pd.read_sql(query, engine)
@@ -64,28 +64,16 @@ def preprocess_features(df: pd.DataFrame, is_training: bool = True) -> tuple:
         X[col] = X[col].astype(int)
     
     # Get dummies for categoricals
-    X = pd.get_dummies(X, columns=cat_cols, drop_first=True)
+    X = pd.get_dummies(X, columns=cat_cols, drop_first=False, dtype=int)
     
     # Align columns if scoring
-    columns_path = PROCESSED_DATA_DIR / "model_columns.pkl"
+    columns_path = PROCESSED_DATA_DIR / "model_columns.json"
     if is_training:
-        # Save columns for inference time
-        with open(columns_path, "wb") as f:
-            pickle.dump(X.columns.tolist(), f)
+        columns_path.write_text(json.dumps(X.columns.tolist()))
     else:
-        # Ensure exact same columns as training
-        if columns_path.exists():
-            with open(columns_path, "rb") as f:
-                train_cols = pickle.load(f)
-            
-            # Add missing columns with 0
-            for col in train_cols:
-                if col not in X.columns:
-                    X[col] = 0
-            
-            # Keep only training columns in exact order
-            X = X[train_cols]
-    
+        train_cols = json.loads(columns_path.read_text())
+        X = X.reindex(columns=train_cols, fill_value=0)
+
     # Note: We do NOT impute missing values here because XGBoost 
     # handles missing values natively (treats them as information).
     # If using Logistic Regression, we would add SimpleImputer here.
@@ -118,10 +106,10 @@ def prepare_training_data():
     log.info("=" * 60)
     
     df = load_scorecard_data()
-    X, y = preprocess_features(df, is_training=True)
-    
-    X_train, X_test, y_train, y_test = split_data(X, y)
-    
+    train, test, _, _ = split_data(df, df["target"])
+    X_train, y_train = preprocess_features(train)
+    X_test, y_test = preprocess_features(test, is_training=False)
+
     # Save processed sets
     PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     

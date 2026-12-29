@@ -10,7 +10,7 @@ readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Himanshu Kumar Sinha", email = "himanshukumarsinha2003@gmail.com"},
+    {name = "Himanshu Kumar Sinha"},
 ]
 keywords = ["credit-scoring", "fintech", "machine-learning", "alternative-data", "dbt"]
 classifiers = [
@@ -22,5 +22,5 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/himanshukumarsinha/altscore-credit-risk"
-Repository = "https://github.com/himanshukumarsinha/altscore-credit-risk"
+Homepage = "https://github.com/himanshuks7/altscore-credit-risk"
+Repository = "https://github.com/himanshuks7/altscore-credit-risk"

@@ -16,6 +16,8 @@ import shap
 import matplotlib.pyplot as plt
 import json
 from pathlib import Path
+from api.schemas import BorrowerInput
+from src.features.scoring import borrower_features
 
 # Page config
 st.set_page_config(
@@ -104,6 +106,13 @@ def render_model_overview():
 
     st.markdown("---")
 
+    if "accuracy_at_0_50" in metrics:
+        st.caption(
+            f"Test records: {metrics['test_count']:,} · Accuracy at 0.50: {metrics['accuracy_at_0_50']:.1%} "
+            f"· Always predicting repayment: {metrics['always_repay_accuracy']:.1%} "
+            f"· Defaults detected: {metrics['default_recall_at_0_50']:.1%}"
+        )
+
     # Display plots if available
     col_left, col_right = st.columns(2)
 
@@ -126,7 +135,7 @@ def render_model_overview():
 def render_score_borrower():
     """Interactive borrower scoring page."""
     st.title("Score a Borrower")
-    st.markdown("Enter borrower details to get a real-time risk assessment with explanations.")
+    st.warning("Demo only. Scores are uncalibrated and decision bands are illustrative.")
 
     model = load_model()
     if model is None:
@@ -139,7 +148,6 @@ def render_score_borrower():
         st.subheader("Demographics")
         age = st.slider("Age", 18, 80, 35)
         gender = st.selectbox("Gender", ["M", "F"])
-        children = st.number_input("Children", 0, 20, 0)
 
     with col2:
         st.subheader("Financial")
@@ -155,28 +163,14 @@ def render_score_borrower():
         bureau_credits = st.number_input("Bureau Credits", 0, 100, 3)
 
     if st.button("Score Borrower", type="primary", use_container_width=True):
-        # Create a simple feature vector
-        features = {
-            "age_years": age,
-            "amt_income_total": income,
-            "amt_credit": credit,
-            "amt_annuity": annuity,
-            "credit_to_income_ratio": credit / income,
-            "annuity_to_income_ratio": annuity / income,
-            "ext_source_2": ext2,
-            "ext_source_3": ext3,
-            "ext_source_sum": ext2 + ext3,
-            "on_time_payment_rate": on_time_rate,
-            "total_bureau_credits": bureau_credits,
-            "is_thin_file": 1 if bureau_credits == 0 else 0,
-        }
-
-        st.markdown("---")
-        st.subheader("Risk Assessment")
-
-        # Mock score for demo (in production, would use the full feature vector)
-        risk_score = 0.08 + (1 - ext2) * 0.3 + (1 - on_time_rate) * 0.2 + (credit / income) * 0.05
-        risk_score = min(max(risk_score, 0.01), 0.99)
+        borrower = BorrowerInput(
+            age_years=age, gender=gender, amt_income_total=income,
+            amt_credit=credit, amt_annuity=annuity, ext_source_2=ext2,
+            ext_source_3=ext3, on_time_payment_rate=on_time_rate,
+            total_bureau_credits=bureau_credits,
+        )
+        features = borrower_features(borrower, model.feature_names)
+        risk_score = float(model.predict(xgb.DMatrix(features))[0])
 
         if risk_score < 0.10:
             category, decision, color = "Low", "APPROVE", "green"
@@ -188,12 +182,12 @@ def render_score_borrower():
             category, decision, color = "Very High", "DECLINE", "red"
 
         c1, c2, c3 = st.columns(3)
-        c1.metric("Risk Score", f"{risk_score:.2%}")
+        c1.metric("Risk Score", f"{risk_score:.3f}")
         c2.metric("Risk Category", category)
         c3.metric("Decision", decision)
 
         if bureau_credits == 0:
-            st.info("This is a **thin-file borrower** — scored using alternative data only.")
+            st.info("This is a **thin-file borrower** with no reported bureau credits.")
 
 
 def render_feature_importance():

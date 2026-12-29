@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from pathlib import Path
-import pickle
+from src.features.scoring import borrower_features
 
 from api.schemas import BorrowerInput, ScoringResponse, RiskFactor, HealthResponse
 
@@ -31,22 +31,18 @@ async def lifespan(app: FastAPI):
     global MODEL, EXPLAINER, MODEL_COLUMNS
 
     model_path = Path("models/xgboost_altscore.json")
-    columns_path = Path("data/processed/model_columns.pkl")
+
 
     if model_path.exists():
         MODEL = xgb.Booster()
         MODEL.load_model(model_path)
+        MODEL_COLUMNS = MODEL.feature_names
+        if not MODEL_COLUMNS:
+            raise ValueError("Model requires named features")
         EXPLAINER = shap.TreeExplainer(MODEL)
         print(f"Model loaded: {model_path}")
     else:
         print(f"WARNING: Model not found at {model_path}")
-
-    if columns_path.exists():
-        with open(columns_path, "rb") as f:
-            MODEL_COLUMNS = pickle.load(f)
-        print(f"Model expects {len(MODEL_COLUMNS)} features")
-    else:
-        print(f"WARNING: Column list not found at {columns_path}")
 
     yield
 
@@ -68,7 +64,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -83,45 +79,14 @@ def prepare_features(borrower: BorrowerInput) -> pd.DataFrame:
     Returns:
         Single-row DataFrame with model-compatible features.
     """
-    data = borrower.model_dump()
-
-    # Derive computed features
-    data["credit_to_income_ratio"] = data["amt_credit"] / data["amt_income_total"]
-    data["annuity_to_income_ratio"] = (
-        (data["amt_annuity"] / data["amt_income_total"]) if data.get("amt_annuity") else None
-    )
-    data["goods_to_credit_ratio"] = (
-        (data["amt_goods_price"] / data["amt_credit"]) if data.get("amt_goods_price") else None
-    )
-    data["ext_source_sum"] = sum(
-        v for v in [data.get("ext_source_1"), data.get("ext_source_2"), data.get("ext_source_3")]
-        if v is not None
-    )
-    data["is_thin_file"] = 1 if not data.get("total_bureau_credits") else 0
-    data["owns_car"] = int(data.get("owns_car", False))
-    data["owns_realty"] = int(data.get("owns_realty", False))
-
-    df = pd.DataFrame([data])
-
-    # One-hot encode categoricals
-    cat_cols = df.select_dtypes(include=["object"]).columns.tolist()
-    df = pd.get_dummies(df, columns=cat_cols, drop_first=True)
-
-    # Align with training columns
-    if MODEL_COLUMNS:
-        for col in MODEL_COLUMNS:
-            if col not in df.columns:
-                df[col] = 0
-        df = df[MODEL_COLUMNS]
-
-    return df
+    return borrower_features(borrower, MODEL_COLUMNS)
 
 
 def classify_risk(score: float) -> tuple:
     """Map a risk score to a category and decision.
 
     Args:
-        score: Default probability (0 to 1).
+        score: Uncalibrated risk score (0 to 1).
 
     Returns:
         Tuple of (risk_category, credit_decision).
@@ -152,7 +117,7 @@ async def score_borrower(borrower: BorrowerInput):
     """Score a single borrower and return risk assessment with explanations.
 
     Accepts borrower features and returns:
-    - Risk score (probability of default)
+    - Risk score (uncalibrated, demonstration only)
     - Risk category and credit decision
     - Top 5 SHAP-based risk factors (explainability)
     """

@@ -65,3 +65,15 @@ great_expectations/checkpoints/
 
 # Secrets
 config/secrets.yaml
+
+.env.*
+!.env.example
+*.pem
+*.key
+kaggle.json
+credentials.json
+*service-account*.json
+.streamlit/secrets.toml
+models/*
+!models/.gitkeep
+mlflow.db*
