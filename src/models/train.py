@@ -8,26 +8,23 @@ Trains the AltScore Credit Risk XGBoost model:
 """
 
 import pandas as pd
-import numpy as np
 import xgboost as xgb
 import optuna
 import mlflow
 import mlflow.xgboost
 from sklearn.metrics import roc_auc_score, average_precision_score
 from pathlib import Path
-import os
-import joblib
+from sklearn.model_selection import train_test_split
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-from config.settings import PROCESSED_DATA_DIR, MLFLOW_TRACKING_URI
+from config.settings import PROCESSED_DATA_DIR, MLFLOW_CONFIG
 from src.utils.logger import get_logger
 
 log = get_logger(__name__)
 
 # Set MLflow tracking URI
-os.environ["MLFLOW_TRACKING_URI"] = MLFLOW_TRACKING_URI
-mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+mlflow.set_tracking_uri(MLFLOW_CONFIG["tracking_uri"])
 
 
 def load_data() -> tuple:
@@ -54,7 +51,7 @@ def load_data() -> tuple:
     return X_train, X_test, y_train, y_test, scale_pos_weight
 
 
-def optimize_hyperparameters(X_train, y_train, X_test, y_test, scale_pos_weight: float, n_trials: int = 20) -> dict:
+def optimize_hyperparameters(X_train, y_train, X_val, y_val, scale_pos_weight: float, n_trials: int = 20) -> dict:
     """Run Optuna tuning to find best XGBoost parameters."""
     log.info(f"Starting Optuna hyperparameter tuning ({n_trials} trials)...")
     
@@ -75,11 +72,10 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, scale_pos_weight:
             "reg_lambda": trial.suggest_float("reg_lambda", 1e-8, 10.0, log=True),
         }
         
-        # We use early stopping on the test set for tuning
         dtrain = xgb.DMatrix(X_train, label=y_train)
-        dtest = xgb.DMatrix(X_test, label=y_test)
+        dval = xgb.DMatrix(X_val, label=y_val)
         
-        evals = [(dtrain, "train"), (dtest, "eval")]
+        evals = [(dtrain, "train"), (dval, "eval")]
         
         model = xgb.train(
             params,
@@ -90,16 +86,15 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, scale_pos_weight:
             verbose_eval=False
         )
         
-        # Predict on test
-        preds = model.predict(dtest)
-        auc = roc_auc_score(y_test, preds)
-        
+        preds = model.predict(dval, iteration_range=(0, model.best_iteration + 1))
+        auc = roc_auc_score(y_val, preds)
+
         return auc
 
     # Suppress optuna logging output
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     
-    study = optuna.create_study(direction="maximize", study_name="AltScore_XGBoost")
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=42))
     study.optimize(objective, n_trials=n_trials)
     
     log.info(f"Best Trial AUC: {study.best_value:.4f}")
@@ -116,7 +111,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, scale_pos_weight:
     return best_params
 
 
-def train_and_evaluate(X_train, y_train, X_test, y_test, best_params: dict):
+def train_and_evaluate(X_train, y_train, X_val, y_val, X_test, y_test, best_params: dict):
     """Train final model with best params and log to MLflow."""
     mlflow.set_experiment("AltScore_Credit_Risk")
     
@@ -127,9 +122,9 @@ def train_and_evaluate(X_train, y_train, X_test, y_test, best_params: dict):
         mlflow.log_params(best_params)
         
         dtrain = xgb.DMatrix(X_train, label=y_train)
-        dtest = xgb.DMatrix(X_test, label=y_test)
+        dval = xgb.DMatrix(X_val, label=y_val)
         
-        evals = [(dtrain, "train"), (dtest, "eval")]
+        evals = [(dtrain, "train"), (dval, "eval")]
         
         # Train model
         model = xgb.train(
@@ -137,14 +132,15 @@ def train_and_evaluate(X_train, y_train, X_test, y_test, best_params: dict):
             dtrain,
             num_boost_round=1000,
             evals=evals,
-            early_stopping_rounds=100,
+            early_stopping_rounds=50,
             verbose_eval=50
         )
         
         log.info("Evaluating model...")
         
-        # Predict
-        y_pred_proba = model.predict(dtest)
+        best_iteration = model.best_iteration
+        model = model[:best_iteration + 1]
+        y_pred_proba = model.predict(xgb.DMatrix(X_test))
         
         # Calculate metrics
         auc_score = roc_auc_score(y_test, y_pred_proba)
@@ -153,11 +149,19 @@ def train_and_evaluate(X_train, y_train, X_test, y_test, best_params: dict):
         # Log metrics
         mlflow.log_metric("roc_auc", auc_score)
         mlflow.log_metric("pr_auc", pr_auc)
-        mlflow.log_metric("best_iteration", model.best_iteration)
+        mlflow.log_metric("best_iteration", best_iteration)
         
         log.info(f"Test ROC-AUC: {auc_score:.4f}")
         log.info(f"Test PR-AUC:  {pr_auc:.4f}")
         
+        if "is_thin_file" in X_test:
+            thin = X_test["is_thin_file"].eq(1)
+            mlflow.log_metric("thin_file_count", int(thin.sum()))
+            if y_test[thin].nunique() == 2:
+                thin_auc = roc_auc_score(y_test[thin], y_pred_proba[thin])
+                mlflow.log_metric("thin_file_roc_auc", thin_auc)
+                log.info(f"Thin-file test ROC-AUC: {thin_auc:.4f}")
+
         # Save model locally and in MLflow
         model_dir = Path("models")
         model_dir.mkdir(exist_ok=True)
@@ -178,11 +182,15 @@ def run_training_pipeline(tune_hyperparameters: bool = True):
     log.info("=" * 60)
     
     X_train, X_test, y_train, y_test, scale_pos = load_data()
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_train, y_train, test_size=0.2, stratify=y_train, random_state=42
+    )
+    scale_pos = (len(y_train) - y_train.sum()) / y_train.sum()
     log.info(f"Imbalance Scale Pos Weight: {scale_pos:.2f}")
     
     if tune_hyperparameters:
         # Reduced trials for demonstration (in prod, use 100+)
-        best_params = optimize_hyperparameters(X_train, y_train, X_test, y_test, scale_pos, n_trials=10)
+        best_params = optimize_hyperparameters(X_train, y_train, X_val, y_val, scale_pos, n_trials=10)
     else:
         log.info("Using default hyperparameters...")
         best_params = {
@@ -196,7 +204,7 @@ def run_training_pipeline(tune_hyperparameters: bool = True):
             "colsample_bytree": 0.8,
         }
         
-    model = train_and_evaluate(X_train, y_train, X_test, y_test, best_params)
+    model = train_and_evaluate(X_train, y_train, X_val, y_val, X_test, y_test, best_params)
     
     log.info("\nTraining pipeline complete ✅")
     return model

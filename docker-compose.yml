@@ -8,9 +8,9 @@ services:
     environment:
       POSTGRES_DB: altscore
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -30,7 +30,7 @@ services:
       --host 0.0.0.0
       --port 5000
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - mlflow_data:/mlflow
 
@@ -44,11 +44,11 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       DB_NAME: altscore
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -61,27 +61,23 @@ services:
     image: apache/superset:3.1.0
     container_name: altscore-superset
     environment:
-      SUPERSET_SECRET_KEY: "altscore-secret-key-change-in-production"
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY}
       ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       ADMIN_EMAIL: admin@altscore.local
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
     depends_on:
       postgres:
         condition: service_healthy
-    command: >
-      bash -c "
-        superset db upgrade &&
-        superset fab create-admin
-          --username admin
-          --firstname Admin
-          --lastname User
-          --email admin@altscore.local
-          --password admin || true &&
-        superset init &&
-        superset run -h 0.0.0.0 -p 8088
-      "
+    command:
+      - bash
+      - -ec
+      - |
+        superset db upgrade
+        superset fab create-admin --username admin --firstname Admin --lastname User --email admin@altscore.local --password "$$ADMIN_PASSWORD"
+        superset init
+        exec superset run -h 0.0.0.0 -p 8088
 
 volumes:
   postgres_data:

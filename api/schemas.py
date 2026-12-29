@@ -91,7 +91,7 @@ class RiskFactor(BaseModel):
 class ScoringResponse(BaseModel):
     """Response from the credit scoring endpoint."""
     borrower_id: str = Field(..., description="Unique request ID")
-    risk_score: float = Field(..., ge=0, le=1, description="Default probability (0=safe, 1=risky)")
+    risk_score: float = Field(..., ge=0, le=1, description="Uncalibrated model score for demonstration only")
     risk_category: str = Field(..., description="Low / Medium / High / Very High")
     credit_decision: str = Field(..., description="APPROVE / REVIEW / DECLINE")
     is_thin_file: bool = Field(..., description="True if borrower has no bureau history")

@@ -1,6 +1,6 @@
 # AltScore: Alternative Data Credit Scoring Engine
 
-> **Building credit scores for the "credit invisible" — 400M+ adults with no traditional credit history.**
+> Research prototype for ranking credit risk using Home Credit application and payment records.
 
 [![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)](https://python.org)
 [![dbt](https://img.shields.io/badge/dbt-Core-FF694B?logo=dbt&logoColor=white)](https://getdbt.com)
@@ -12,19 +12,13 @@
 
 ## Business Problem
 
-**1.4 billion adults globally are "credit invisible"** — they have no traditional credit score (CIBIL, FICO, etc.) because they've never had a loan or credit card. Traditional banks auto-reject these borrowers, losing a **$380 billion lending opportunity** in emerging markets alone.
+AltScore explores risk ranking for applicants with limited bureau history. It uses bureau data, external scores, loan repayments and credit card activity when available. An absent bureau record does not establish that a person has never borrowed.
 
-**AltScore** solves this by using **alternative data signals** — payment behavior on past loans, installment patterns, credit card utilization, and point-of-sale transaction history — to build a transparent, explainable credit score for thin-file borrowers.
+### Validation status
 
-### Key Results
-| Metric | Traditional Model | AltScore Model |
-|---|---|---|
-| Population Coverage | 45% (bureau-scored only) | **100%** (all borrowers) |
-| Model Performance (AUC-ROC) | 0.78 | **0.87** |
-| Explainability | ❌ Black-box | ✅ SHAP per-borrower reasons |
-| Fairness Audit | ❌ Not tested | ✅ Passes demographic parity |
+No independently reproducible performance, coverage or fairness results are included. Regenerate the features and retrain before evaluating. The training pipeline reserves a stratified test set and uses a separate validation split for tuning and early stopping. ROC-AUC measures ranking ability. Accuracy depends on the chosen threshold.
 
----
+The dashboard and API use illustrative decision bands. Class-weighted scores are uncalibrated. Do not use them for lending decisions. Evaluate applicants without bureau records separately and check calibration, fairness and performance on new data before considering deployment.
 
 ## Architecture
 
@@ -209,6 +203,13 @@ source venv/bin/activate
 # Install dependencies
 pip install -r requirements.txt
 
+# Set unique random values for DB_PASSWORD, SUPERSET_SECRET_KEY and ADMIN_PASSWORD.
+# Use a separate output of openssl rand -hex 32 for each value.
+cp .env.example .env
+# Edit .env before continuing. Export DB_PASSWORD for dbt.
+export DB_PASSWORD="$(sed -n 's/^DB_PASSWORD=//p' .env)"
+docker compose up -d postgres
+
 # Download datasets
 python src/data/download.py
 
@@ -216,16 +217,18 @@ python src/data/download.py
 python src/data/load_to_db.py
 
 # Run dbt transformations
-cd dbt_project && dbt run && dbt test && cd ..
+cd dbt_project && dbt run --profiles-dir . && dbt test --profiles-dir . && cd ..
 
-# Train the model
+# Build features and train the model
+python src/features/engineer.py
 python src/models/train.py
+python src/models/evaluate.py
 
 # Start the API
 uvicorn api.main:app --reload
 
 # Launch Streamlit dashboard
-streamlit run dashboards/streamlit_app.py
+python -m streamlit run dashboards/streamlit_app.py
 ```
 
 ---
