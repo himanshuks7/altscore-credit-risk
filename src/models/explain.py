@@ -151,7 +151,7 @@ def compare_thin_file_importance(shap_values, X: pd.DataFrame):
         log.warning("is_thin_file column not found. Skipping comparison.")
         return
 
-    thin_mask = X["is_thin_file"] == 1
+    thin_mask = X["is_thin_file"].eq(1).to_numpy()
     bureau_mask = ~thin_mask
 
     log.info(f"Thin-file borrowers: {thin_mask.sum():,}")
@@ -160,8 +160,8 @@ def compare_thin_file_importance(shap_values, X: pd.DataFrame):
     # Mean absolute SHAP values per group
     thin_importance = pd.DataFrame({
         "feature": X.columns,
-        "thin_file_importance": np.abs(shap_values[thin_mask].values).mean(axis=0),
-        "bureau_importance": np.abs(shap_values[bureau_mask].values).mean(axis=0),
+        "thin_file_importance": np.abs(shap_values.values[thin_mask]).mean(axis=0),
+        "bureau_importance": np.abs(shap_values.values[bureau_mask]).mean(axis=0),
     })
     thin_importance["importance_diff"] = (
         thin_importance["thin_file_importance"] - thin_importance["bureau_importance"]

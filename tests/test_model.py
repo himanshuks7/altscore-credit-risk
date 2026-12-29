@@ -13,6 +13,22 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
+def test_shap_comparison_uses_row_positions(tmp_path, monkeypatch):
+    import shap
+    from src.models import explain
+
+    monkeypatch.setattr(explain, "EXPLAIN_DIR", tmp_path)
+    features = pd.DataFrame(
+        {"is_thin_file": [1, 0, 1], "income": [100, 150, 200]}, index=[9, 4, 7]
+    )
+    values = shap.Explanation(values=np.array([[0, -2], [1, 5], [1, 4]]))
+    explain.compare_thin_file_importance(values, features)
+
+    report = pd.read_csv(tmp_path / "thin_file_vs_bureau_importance.csv", index_col="feature")
+    assert report.loc["income", "thin_file_importance"] == 3
+    assert report.loc["income", "bureau_importance"] == 5
+
+
 class TestFeatureEngineering:
     """Tests for feature engineering logic."""
 
